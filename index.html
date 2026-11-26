@@ -382,12 +382,12 @@ const FULLNAME = {
   "A-CSM": "Advanced Certified ScrumMaster (A-CSM) Certification Training",
   "A-CSPO": "Advanced Certified Scrum Product Owner (A-CSPO) Certification Training",
   "ITIL5": "ITIL 5 Foundation Certification Training",
-  "SAFe SPC": "AI-Empowered SAFe 6.0 Practice Consultant (SPC) Certification Training",
-  "SSM": "SAFe Scrum Master (SSM) Certification Training",
-  "Leading SAFe": "Leading SAFe Certification Training",
-  "SAFe POPM": "SAFe Product Owner/Product Manager (POPM) Certification Training",
-  "SAFe RTE": "SAFe Release Train Engineer (RTE) Certification Training",
-  "SAFe DevOps": "SAFe DevOps Certification Training",
+  "SAFe SPC": "AI-Empowered SAFe® 6.0 Practice Consultant (SPC) Certification Training",
+  "SSM": "AI-Empowered SAFe Scrum Master (SSM) Certification Training",
+  "Leading SAFe": "AI-Empowered Leading SAFe (6.0) Training with SAFe Agilist Certification",
+  "SAFe POPM": "AI-Empowered SAFe® Product Owner/Product Manager (POPM) Certification Training",
+  "SAFe RTE": "AI-Empowered SAFe 6.0 Release Train Engineer (RTE) Certification Training",
+  "SAFe DevOps": "SAFe® 6.0 DevOps Certification Training",
   "CAL1": "Certified Agile Leadership I (CAL 1) Certification Training",
   "CAL2": "Certified Agile Leadership II (CAL 2) Certification Training",
   "Prince2 F": "PRINCE2 Foundation Certification Training",
@@ -398,20 +398,21 @@ const FULLNAME = {
   "CCBA": "Certification of Capability in Business Analysis (CCBA) Certification Training",
   "CBAP": "Certified Business Analysis Professional (CBAP) Certification Training",
   "ECBA": "Entry Certificate in Business Analysis (ECBA) Certification Training",
-  "ASPC": "Advanced SAFe Practice Consultant (ASPC) Certification Training",
+  "ASPC": "AI-Empowered Advanced SAFe Practice Consultant (ASPC) Certification Path",
   "CAPM": "Certified Associate in Project Management (CAPM) Certification Training",
-  "SASM": "SAFe Advanced Scrum Master (SASM) Certification Training",
+  "SASM": "AI-Empowered SAFe 6.0 Advanced Scrum Master (SASM) Certification Training",
   "PSM-1": "Professional Scrum Master I (PSM I) Certification Training",
   "PSM-AI": "Professional Scrum Master - AI Essentials (PSM-AI) Certification Training",
   "PSPO-1": "Professional Scrum Product Owner I (PSPO I) Certification Training",
   "PSPO-AI": "Professional Scrum Product Owner - AI Essentials (PSPO-AI) Certification Training",
   "PgMP": "Program Management Professional (PgMP) Certification Training",
-  "SAFe APM": "SAFe Agile Product Management (APM) Certification Training",
+  "SAFe APM": "SAFe® 6.0 Agile Product Management (APM) Certification Training",
   "PMI-ACP": "PMI Agile Certified Practitioner (PMI-ACP) Certification Training",
   "CPMAI": "Certified Professional in Managing AI (CPMAI) Certification Training",
-  "SAFe LPM": "SAFe Lean Portfolio Management (LPM) Certification Training",
+  "SAFe LPM": "SAFe 6.0 Lean Portfolio Management (LPM) Certification Training",
   "PfMP": "Portfolio Management Professional (PfMP) Certification Training",
-  "PSPO Advance": "Professional Scrum Product Owner - Advanced (PSPO-A) Certification Training"
+  "PSPO Advance": "Professional Scrum Product Owner - Advanced (PSPO-A) Certification Training",
+  "SAFe for Teams": "AI-Empowered SAFe 6.0 for Teams Certification Training"
 };
 
 
@@ -425,6 +426,107 @@ function scheduleCourseLabel(course){
   const full = FULLNAME[course];
   if (full) return full.replace(/\s+Certification Training$/i,'').replace(/\s+Certification$/i,'').trim();
   return String(course || '').trim();
+}
+
+/* ---------- Early Bird eligibility for manually entered combo courses ---------- */
+const COMBO_EARLY_BIRD_COURSES = {
+  // Scaled Agile
+  "SSM": ["SAFe Scrum Master"],
+  "Leading SAFe": ["SAFe Agilist", "SA", "Leading SAFe Training with SAFe Agilist"],
+  "SAFe POPM": ["POPM", "SAFe Product Owner Product Manager"],
+  "SAFe RTE": ["RTE", "SAFe Release Train Engineer"],
+  "SAFe DevOps": ["SDP", "SAFe DevOps Practitioner"],
+  "SAFe SPC": ["SPC", "SAFe Practice Consultant", "SAFe Program Consultant"],
+  "ASPC": ["Advanced SPC", "Advanced SAFe Practice Consultant"],
+  "SAFe APM": ["APM", "SAFe Agile Product Management"],
+  "SAFe LPM": ["LPM", "SAFe Lean Portfolio Management", "Lean Portfolio Management"],
+  "SASM": ["SAFe Advanced Scrum Master"],
+  "SAFe for Teams": ["SP", "SAFe Practitioner", "SAFe Teams"],
+  // PMI
+  "PMP": [], "PgMP": [], "PfMP": [], "CAPM": [], "PMI-ACP": ["PMI Agile Certified Practitioner"],
+  "CPMAI": ["PMI CPMAI", "PMI-CPMAI", "PMI Certified Professional in Managing AI"],
+  // IIBA
+  "CCBA": [], "CBAP": [], "ECBA": [],
+  // PeopleCert
+  "ITIL5": ["ITIL", "ITIL Foundation", "ITIL v5", "ITIL v5 Foundation", "ITIL 4", "ITIL 4 Foundation"],
+  "Prince2 F": ["PRINCE2", "PRINCE2 7 Foundation", "PRINCE2 Foundation 7"],
+  "Prince2 P": ["PRINCE2 7 Practitioner", "PRINCE2 Practitioner 7"],
+  "Prince2 F+P": ["PRINCE2 Foundation and Practitioner", "PRINCE2 7 Foundation & Practitioner", "PRINCE2 7 Foundation and Practitioner"]
+};
+function normalizeComboOfferName(value){
+  return String(value || '').normalize('NFKC').toLowerCase()
+    .replace(/\bai[\s-]+empowered\b/g, ' ')
+    .replace(/\b6\.0\b/g, ' ')
+    .replace(/\b(certifications?|training|course|path)\b/g, ' ')
+    .replace(/&/g, ' and ').replace(/\+/g, ' plus ')
+    .replace(/[^a-z0-9]/g, '');
+}
+function comboOfferAliases(key, extra){
+  const full = FULLNAME[key] || '';
+  return [key, SHORT[key], full, full.replace(/\([^)]*\)/g, ''), ...(extra || [])]
+    .filter(Boolean).map(normalizeComboOfferName).filter(Boolean);
+}
+const COMBO_EARLY_BIRD_ALIASES = new Set(Object.entries(COMBO_EARLY_BIRD_COURSES)
+  .flatMap(([key, extra]) => comboOfferAliases(key, extra)));
+function comboEarlyBirdEligible(names){
+  // Require every course to be eligible; mixed or unknown combos must not advertise EM20.
+  return names.length > 0 && names.every(name => COMBO_EARLY_BIRD_ALIASES.has(normalizeComboOfferName(name)));
+}
+
+/* ---------- Combo display formatting (independent of Early Bird eligibility) ---------- */
+const COMBO_DISPLAY_CODES = {
+  'SAFe LPM':'LPM', 'SAFe RTE':'RTE', 'SAFe POPM':'POPM',
+  'SAFe SPC':'SPC', 'SAFe APM':'APM', 'SAFe DevOps':'SAFe DevOps',
+  'PgMP':'PGMP', 'PfMP':'PFMP', 'ITIL5':'ITIL 5',
+  'Prince2 F':'PRINCE2 Foundation', 'Prince2 P':'PRINCE2 Practitioner',
+  'Prince2 F+P':'PRINCE2 Foundation & Practitioner',
+  'AI for Scrum Master': FULLNAME['AI for Scrum Master'], 'AI-PO':FULLNAME['AI-PO']
+};
+const COMBO_MICRO_ALIASES = {
+  'AI for Scrum Master':['AI for Scrum Master', 'AI for Scrum Masters', 'AI for Scrum Master Micro-credential', 'AI for Scrum Masters Micro-credential', 'AISM', 'AI-SM'],
+  'AI-PO':['AI for Product Owner', 'AI for Product Owners', 'AI for Product Owner Micro-credential', 'AI for Product Owners Micro-credential', 'AIPO', 'AI-PO']
+};
+function comboDisplayKey(value){
+  return String(value || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g,'');
+}
+function stripComboCertification(value){
+  return String(value || '').trim().replace(/\s+certifications?(?:\s+training)?\s*$/i,'').trim();
+}
+function formatComboCourse(value){
+  const raw = stripComboCertification(value);
+  const key = comboDisplayKey(raw);
+  for(const [course, aliases] of Object.entries(COMBO_MICRO_ALIASES)){
+    if([course, FULLNAME[course], ...aliases].some(a => comboDisplayKey(a) === key)) return FULLNAME[course];
+  }
+  for(const course of new Set([...Object.keys(FULLNAME), ...Object.keys(COURSES)])){
+    const display = COMBO_DISPLAY_CODES[course] || course;
+    const aliases = [course, display, SHORT[course], stripComboCertification(FULLNAME[course])];
+    if(aliases.some(a => a && comboDisplayKey(a) === key)) return display;
+  }
+  if(/^itil\s*\d+(?:\s+foundation)?$/i.test(raw)) return raw.toUpperCase().replace(/^(ITIL)\s*(\d+)/,'$1 $2').replace(/FOUNDATION$/,'Foundation');
+  if(/^prince2$/i.test(raw)) return 'PRINCE2';
+  if(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/i.test(raw)) return raw.toUpperCase();
+  return raw;
+}
+function joinComboCourses(names){
+  return names.length < 2 ? (names[0] || '') : names.slice(0,-1).join(', ') + ' & ' + names[names.length-1];
+}
+function comboTemplateTitle(names){
+  const formatted = names.map(formatComboCourse);
+  const groups = [];
+  let certs = [];
+  function flushCerts(){
+    if(!certs.length) return;
+    groups.push(joinComboCourses(certs) + (certs.length === 1 ? ' Certification Training' : ' Certifications Training'));
+    certs = [];
+  }
+  for(const label of formatted){
+    if(/micro[\s-]*credential/i.test(label)){
+      flushCerts(); groups.push(label);
+    }else certs.push(label);
+  }
+  flushCerts();
+  return joinComboCourses(groups);
 }
 
 /* ---------- SIGNATURE BLOCKS ---------- */
@@ -1043,14 +1145,16 @@ function generate(){
   const comboNames = manualCourses;
   const isCombo = comboOn && comboNames.length > 0;
 
-  const full  = isCombo ? comboNames.join(' & ') + ' Certifications Training'
+  const full  = isCombo ? comboTemplateTitle(comboNames)
                         : (FULLNAME[course] || (course+' Certification Training'));
   const short = course;
   const schedulePrefix = !isCombo ? (FULLNAME[course] || '').replace(/\s+Certification Training$/i, '').trim() : '';
   if (schedulePrefix && sched.toLowerCase().startsWith(schedulePrefix.toLowerCase() + ':')) {
     sched = sched.slice(schedulePrefix.length + 1).trim();
   }
-  const isSA  = SCRUM_ALLIANCE.includes(course) || isCombo;
+  const isSA  = SCRUM_ALLIANCE.includes(course);
+  const showEarlyBird = isCombo ? comboEarlyBirdEligible(comboNames) : !isSA;
+  const enrollUrl = isCombo ? ALL_COURSES_URL : url();
   const n     = i => numbered ? (i+'. ') : '';
 
   const until = useBase ? fmtBase(base) : addBiz(base,10,force);
@@ -1075,12 +1179,12 @@ function generate(){
   div(`${n(4)}Your Current Location:`);
   br();
 
-  if(!isSA){
+  if(showEarlyBird){
     div('<b><u>Limited-Time Early Bird Offer</u></b>');
     H.push('<ul style="margin-top: 4px; margin-bottom: 4px;">');
     H.push('<li>Save 20% OFF on the Early Bird Fee</li>');
     H.push('<li style="color: #800000;"><b>Discount Coupon Code: EM20</b></li>');
-    H.push(`<li>Get the Market Lowest Price – <a href="${url()}" target="_blank"><b><u>Enroll Now</u></b></a></li>`);
+    H.push(`<li>Get the Market Lowest Price – <a href="${enrollUrl}" target="_blank"><b><u>Enroll Now</u></b></a></li>`);
     H.push(`<li><b>Offer Valid Until:</b> ${until}</li>`);
     H.push('</ul>');
     br();
@@ -1110,11 +1214,11 @@ function generate(){
   d(`${n(3)}Contact number/Whatsapp Number (This will help us to assist you immediately):`);
   d(`${n(4)}Your Current Location:`);
   b();
-  if(!isSA){
+  if(showEarlyBird){
     d('Limited-Time Early Bird Offer'); b();
     d(' • Save 20% OFF on the Early Bird Fee');
     d(' • Discount Coupon Code: EM20');
-    d(' • Get the Market Lowest Price – Enroll Now');
+    d(' • Get the Market Lowest Price – Enroll Now' + (isCombo ? ` (${enrollUrl})` : ''));
     d(` • Offer Valid Until: ${until}`);
     b();
     d(`Please Note: Registration fees will increase after ${until}. Secure your seat now to lock in the discounted price.`);
@@ -1128,7 +1232,9 @@ function generate(){
 
   const w=document.getElementById('warn');
   if(isCombo){ w.style.display='block';
-    w.textContent=`Combo of ${comboNames.length} courses — "click here" uses the all-courses link and the Early Bird block is removed.`; }
+    w.textContent=showEarlyBird
+      ? `Combo of ${comboNames.length} courses — Early Bird offer included. Both "click here" and "Enroll Now" use the all-courses link.`
+      : `Combo of ${comboNames.length} courses — "click here" uses the all-courses link. Early Bird removed because not all courses are eligible.`; }
   else if(comboOn){ w.style.display='block';
     w.textContent='Enter combo course names separated by commas.'; }
   else if(isSA){ w.style.display='block';
@@ -1199,6 +1305,16 @@ document.getElementById('comboToggle').addEventListener('click',()=>{
   generate();
 });
 document.getElementById('comboManual').addEventListener('input',generate);
+document.getElementById('comboManual').addEventListener('blur',()=>{
+  const input = document.getElementById('comboManual');
+  input.value = input.value.split(/([,\n]+)/).map((part,i)=>{
+    if(i%2 || !part.trim()) return part;
+    const formatted = formatComboCourse(part);
+    const candidate = comboEarlyBirdEligible([part]) === comboEarlyBirdEligible([formatted]) ? formatted : part.trim();
+    return part.replace(part.trim(),candidate);
+  }).join('');
+  generate();
+});
 document.getElementById('sched').addEventListener('input',syncPickerFromInput);
 function resetFetchedSchedules(msg){
   FETCH_SEQ++;
