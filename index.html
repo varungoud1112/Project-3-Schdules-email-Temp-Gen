@@ -10,7 +10,7 @@
   .container{max-width:1400px;margin:auto;background:#fff;border-radius:16px;box-shadow:0 5px 20px rgba(0,0,0,.08);overflow:hidden}
   .header{background:#0078d4;color:#fff;padding:18px 25px;font-size:24px;font-weight:bold;text-align:center;position:relative;display:flex;justify-content:center;gap:15px;flex-wrap:wrap}
   .header-badge{position:absolute;left:20px;top:50%;transform:translateY(-50%);background:#ffc107;color:#333;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:bold}
-  .header-buttons{position:absolute;right:20px;top:50%;transform:translateY(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .header-buttons{position:static;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%}
   .header-buttons button{width:auto;margin:0;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);padding:4px 12px;border-radius:4px;font-size:12px;font-weight:normal;cursor:pointer;transition:all .2s;white-space:nowrap}
   .header-buttons button:hover{background:rgba(255,255,255,.3);transform:scale(1.02)}
   .main{display:flex;gap:25px;padding:25px;align-items:flex-start}
@@ -99,12 +99,13 @@
   .course-manager .hint{margin:6px 0 0}
   .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .sm-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 12px}
+  .sm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:8px;margin:14px 0 12px}
   .sm-stat{border-radius:10px;padding:9px 4px;text-align:center}
   .sm-stat b{display:block;font-size:22px;line-height:1.2}
   .sm-stat span{font-size:11px;color:#444}
   .sm-stat.all{background:#f0f7ff}.sm-stat.all b{color:#0078d4}
   .sm-stat.india{background:#e3f2fd}.sm-stat.india b{color:#1976d2}
+  .sm-stat.apac{background:#f3e8ff}.sm-stat.apac b{color:#7e22ce}
   .sm-stat.mea{background:#fff3e0}.sm-stat.mea b{color:#f57c00}
   .sm-stat.usa{background:#e8f5e9}.sm-stat.usa b{color:#388e3c}
   .sm-head,.sm-row{display:grid;grid-template-columns:1.5fr 1.2fr 70px;gap:8px;align-items:center;padding:8px 12px;font-size:13px}
@@ -114,6 +115,7 @@
   .sm-row:hover{background:#f8fbff}
   .sm-row select{height:28px;padding:1px 6px;font-size:12px;font-weight:700;border-radius:12px;margin:0}
   .sm-row select.r-india{background:#e3f2fd;color:#1976d2}
+  .sm-row select.r-apac{background:#f3e8ff;color:#7e22ce}
   .sm-row select.r-mea{background:#fff3e0;color:#f57c00}
   .sm-row select.r-usa{background:#e8f5e9;color:#388e3c}
   .sm-del{width:auto;margin:0!important;padding:5px 9px!important;background:#dc3545;font-size:12px!important;border-radius:4px}
@@ -148,9 +150,10 @@
     <span class="header-badge">✨ Updated Version</span>
     SimpliAxis Email Template Generator
     <div class="header-buttons">
+      <button type="button" id="addCourseHeaderBtn" onclick="openAdmin('newCourseName')">📚 Add a new course</button>
+      <button type="button" id="manageSalesHeaderBtn" onclick="openAdmin('newSalesName')">👥 Manage Sales Persons</button>
       <button type="button" id="alertBtn" onclick="enableAlerts()" title="Get browser notifications when SimpliAxis schedules change">🔔 Alerts</button>
       <button type="button" id="helpBtn" onclick="openHelp()" title="How to add a new course">❓ How to add</button>
-      <button type="button" id="adminBtn" onclick="openAdmin()">🔐 Admin</button>
     </div>
   </div>
 
@@ -184,7 +187,8 @@
       <!-- Signature region is set automatically from the selected sales person. Hidden on purpose. -->
       <select id="region" aria-hidden="true" tabindex="-1" style="display:none">
         <option value="USA">USA</option>
-        <option value="India/APAC" selected>India / APAC</option>
+        <option value="India" selected>India</option>
+        <option value="APAC">APAC</option>
         <option value="MEA/Europe">MEA / Europe</option>
       </select>
 
@@ -235,7 +239,7 @@
           <tr><td style="padding:3px 6px;border-top:1px solid #f0e2b0"><b>Tracking parameter</b></td><td style="padding:3px 6px;border-top:1px solid #f0e2b0"><code style="color:#246b2b">pmp</code></td></tr>
         </table>
       </div>
-      <b>All 3 fields are required.</b> Open <b>🔐 Admin</b> and fill:
+      <b>All 3 fields are required.</b> Open <b>📚 Add a new course</b> and fill:
       <ol style="margin:10px 0 10px 20px">
         <li><b>Course name</b> – the short name you will pick from the course list and see in the email.<br>
           <small>Example: <code>PMP</code> (any name you like)</small></li>
@@ -252,7 +256,7 @@
         <b>Good to know</b>
         <ul style="margin:6px 0 0 18px">
           <li>Added courses are saved in the shared database and appear for everyone using this URL.</li>
-          <li>To delete one, select it in the course list, open Admin and click <b>Remove Selected Custom</b>. Built-in courses cannot be removed.</li>
+          <li>To delete one, select it in the course list, open Add a new course and click <b>Remove Selected Custom</b>. Built-in courses cannot be removed.</li>
           <li>Check the slug with <b>🔗 Open Live Schedule Page</b>. If the page does not open, the slug is wrong.</li>
         </ul>
       </div>
@@ -262,12 +266,12 @@
 
 <div class="admin-overlay" id="adminOverlay" role="dialog" aria-modal="true" aria-labelledby="adminTitle" onclick="overlayClose(event)">
   <section class="admin-modal">
-    <button type="button" class="admin-close" aria-label="Close admin" onclick="closeAdmin()">×</button>
-    <h2 id="adminTitle">🔐 Admin — 📚 Add a New Course &amp; 👥 Manage Sales Persons</h2>
-    <div class="hint">Add or remove custom courses and sales persons here.</div>
+    <button type="button" class="admin-close" aria-label="Close management dialog" onclick="closeAdmin()">×</button>
+    <h2 id="adminTitle">📚 Add a new course</h2>
+    <div class="hint" id="managerHint">Manage shared custom courses.</div>
     <div class="course-manager"><button type="button" onclick="importPreviousData()">Import previous browser data</button><div class="hint">Optional one-time merge of old offline sales persons and custom courses. Existing shared entries are not overwritten.</div><div class="hint" id="importStatus" role="status"></div></div>
 
-    <div class="course-manager">
+    <div class="course-manager" id="courseManagerPanel">
       <b style="font-size:14px">📚 Add a new course</b>
       <div class="hint">Add courses here instead of editing the code. New courses are saved in the shared database and appear for everyone using this URL.</div>
       <label>Course name</label>
@@ -283,7 +287,7 @@
       <div class="hint" id="courseManagerStatus" role="status"></div>
     </div>
 
-    <div class="course-manager">
+    <div class="course-manager" id="salesManagerPanel" hidden>
       <b style="font-size:14px">👥 Manage Sales Persons</b>
       <div class="hint">Add, change or delete a sales person here and everyone using this link sees it on the next live refresh (<b>● LIVE</b>). The same name can be added again with a different region.</div>
       <div class="row">
@@ -291,7 +295,8 @@
           <input id="newSalesName" placeholder="Enter name" onkeydown="if(event.key==='Enter'){event.preventDefault();addSalesperson();}"></div>
         <div><label for="newSalesRegion">Region</label>
           <select id="newSalesRegion">
-            <option value="India/APAC" selected>India/APAC</option>
+            <option value="India" selected>India</option>
+        <option value="APAC">APAC</option>
             <option value="MEA/Europe">MEA/Europe</option>
             <option value="USA">USA</option>
           </select></div>
@@ -533,12 +538,14 @@ function comboTemplateTitle(names){
 /* ---------- SIGNATURE BLOCKS ---------- */
 const SIGN = {
   "USA":"Regards,<br><b>Team Support<br>USA - +1-361-998-9988<br>CAN - +1-249-500-3143</b>",
-  "India/APAC":"Regards,<br><b>Team Support<br>Business Manager<br>+91 9611723780 | +61-272025160</b>",
+  "APAC":"Regards,<br><b>Team Support<br>Business Manager<br>+61-272025160 | +65-31592313</b>",
+  "India":"Regards,<br><b>Team Support<br>Business Manager<br>+91 9611723780 | +61-272025160</b>",
   "MEA/Europe":"Regards,<br><b>Team Support<br>Business Manager<br>+44-1414890048 | +91 9611710069</b>"
 };
 const SIGN_TXT = {
   "USA":"Regards,\nTeam Support\nUSA - +1-361-998-9988\nCAN - +1-249-500-3143",
-  "India/APAC":"Regards,\nTeam Support\nBusiness Manager\n+91 9611723780 | +61-272025160",
+  "APAC":"Regards,\nTeam Support\nBusiness Manager\n+61-272025160 | +65-31592313",
+  "India":"Regards,\nTeam Support\nBusiness Manager\n+91 9611723780 | +61-272025160",
   "MEA/Europe":"Regards,\nTeam Support\nBusiness Manager\n+44-1414890048 | +91 9611710069"
 };
 
@@ -686,13 +693,13 @@ const SALES_KEY = 'simpliaxis_salespeople_v1';
 const SALES_REGION_KEY = 'simpliaxis_salesperson_regions_v1';
 const SALES_ENTRIES_KEY = 'simpliaxis_sales_entries_v2';
 const SALES_API = '/api/sales-entries';   // shared Flask/Redis directory
-const REGION_OPTIONS = ['USA','India/APAC','MEA/Europe'];
-const REGION_LABEL = {'USA':'USA','India/APAC':'India/APAC','MEA/Europe':'MEA/Europe'};
-const REGION_SHORT = {'USA':'USA','India/APAC':'India','MEA/Europe':'MEA'};
-const REGION_CLASS = {'USA':'r-usa','India/APAC':'r-india','MEA/Europe':'r-mea'};
+const REGION_OPTIONS = ['USA','India','APAC','MEA/Europe'];
+const REGION_LABEL = {'USA':'USA','India':'India','APAC':'APAC','MEA/Europe':'MEA/Europe'};
+const REGION_SHORT = {'USA':'USA','India':'India','APAC':'APAC','MEA/Europe':'MEA'};
+const REGION_CLASS = {'USA':'r-usa','India':'r-india','APAC':'r-apac','MEA/Europe':'r-mea'};
 
 const DEFAULT_SALES_REGIONS = {
-  "Vidya":"India/APAC","Yash":"India/APAC","Sunil":"India/APAC","Abhishek":"India/APAC",
+  "Vidya":"India","Yash":"India","Sunil":"India","Abhishek":"India",
   "Akhilesh":"MEA/Europe",
   "Sampoorna":"USA","Ahamed":"USA","Vaibhav":"USA","Debendra":"USA"
 };
@@ -711,12 +718,12 @@ function loadEntries(){
   try {
     const v=JSON.parse(localStorage.getItem(SALES_ENTRIES_KEY)||'null');
     if(Array.isArray(v)){
-      const ok=v.filter(e=>e&&typeof e.name==='string'&&e.name.trim()&&REGION_OPTIONS.includes(e.region));
+      const ok=v.map(e=>e && e.region==='India/APAC' ? {...e,region:'India'} : e).filter(e=>e&&typeof e.name==='string'&&e.name.trim()&&REGION_OPTIONS.includes(e.region));
       return ok;
     }
   } catch(_){}
   const regs={...DEFAULT_SALES_REGIONS, ...loadSalesRegions()};
-  return loadSales().map(n=>({name:n, region:regs[n]||'India/APAC'}));
+  return loadSales().map(n=>({name:n, region:regs[n]==='India/APAC'?'India':(regs[n]||'India')}));
 }
 let SALES_ENTRIES = Object.entries(DEFAULT_SALES_REGIONS).map(([name,region])=>({name,region}));
 const sSel = document.getElementById('sales');
@@ -834,11 +841,12 @@ function populateSales(selected){
 
 function renderSalesList(){
   const box=document.getElementById('salesList'); if(!box) return;
-  const counts={'India/APAC':0,'MEA/Europe':0,'USA':0};
+  const counts={'India':0,'APAC':0,'MEA/Europe':0,'USA':0};
   SALES_ENTRIES.forEach(e=>{ counts[e.region]++; });
   document.getElementById('salesStats').innerHTML =
       '<div class="sm-stat all"><b>'+SALES_ENTRIES.length+'</b><span>Total Sales</span></div>'
-    + '<div class="sm-stat india"><b>'+counts['India/APAC']+'</b><span>India/APAC</span></div>'
+    + '<div class="sm-stat india"><b>'+counts['India']+'</b><span>India</span></div>'
+    + '<div class="sm-stat apac"><b>'+counts['APAC']+'</b><span>APAC</span></div>'
     + '<div class="sm-stat mea"><b>'+counts['MEA/Europe']+'</b><span>MEA/Europe</span></div>'
     + '<div class="sm-stat usa"><b>'+counts['USA']+'</b><span>USA</span></div>';
   box.innerHTML='';
@@ -1282,6 +1290,11 @@ function openHelp(){ document.getElementById('helpOverlay').classList.add('open'
 function closeHelp(){ document.getElementById('helpOverlay').classList.remove('open'); if(!document.getElementById('adminOverlay').classList.contains('open')) document.body.classList.remove('modal-open'); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeHelp(); });
 function openAdmin(focusId){
+  const salesMode = focusId === 'newSalesName';
+  document.getElementById('courseManagerPanel').hidden = salesMode;
+  document.getElementById('salesManagerPanel').hidden = !salesMode;
+  document.getElementById('adminTitle').textContent = salesMode ? '👥 Manage Sales Persons' : '📚 Add a new course';
+  document.getElementById('managerHint').textContent = salesMode ? 'Add, change or remove shared sales persons.' : 'Add or remove shared custom courses.';
   document.getElementById('adminOverlay').classList.add('open');
   document.body.classList.add('modal-open');
   document.getElementById(typeof focusId==='string'?focusId:'newCourseName').focus();
