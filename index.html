@@ -161,7 +161,7 @@
       <label for="name">👤 Customer Name</label>
       <input id="name" placeholder="Enter Customer Name (first name)">
 
-      <label for="courseSearch">📚 Select Course</label>
+      <label for="courseSearch">📚 Select Course <span id="courseLiveBadge" class="live-badge off">○ Connecting</span></label>
       <div class="course-combo">
         <input type="text" id="courseSearch" placeholder="Type to search, or click ▾ to choose a course" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="courseDropdown">
         <button type="button" class="course-clear" id="courseClear" title="Clear search" aria-label="Clear search">×</button>
@@ -188,7 +188,7 @@
         <option value="MEA/Europe">MEA / Europe</option>
       </select>
 
-      <label for="sales">👨‍💼 Select Sales Person <span id="salesLiveBadge" class="live-badge off">○ Offline</span></label>
+      <label for="sales">👨‍💼 Select Sales Person <span id="salesLiveBadge" class="live-badge off">○ Connecting</span></label>
       <div class="sales-row">
         <select id="sales"></select>
         <button type="button" class="sales-plus" id="salesPlusBtn" title="Add sales person" aria-label="Add sales person" onclick="openAdmin('newSalesName')">＋</button>
@@ -251,7 +251,7 @@
       <div style="margin-top:10px;padding:10px;background:#e8f0fe;border-left:3px solid #0078d4;border-radius:6px">
         <b>Good to know</b>
         <ul style="margin:6px 0 0 18px">
-          <li>Added courses are saved in <b>this browser only</b>.</li>
+          <li>Added courses are saved in the shared database and appear for everyone using this URL.</li>
           <li>To delete one, select it in the course list, open Admin and click <b>Remove Selected Custom</b>. Built-in courses cannot be removed.</li>
           <li>Check the slug with <b>🔗 Open Live Schedule Page</b>. If the page does not open, the slug is wrong.</li>
         </ul>
@@ -265,10 +265,11 @@
     <button type="button" class="admin-close" aria-label="Close admin" onclick="closeAdmin()">×</button>
     <h2 id="adminTitle">🔐 Admin — 📚 Add a New Course &amp; 👥 Manage Sales Persons</h2>
     <div class="hint">Add or remove custom courses and sales persons here.</div>
+    <div class="course-manager"><button type="button" onclick="importPreviousData()">Import previous browser data</button><div class="hint">Optional one-time merge of old offline sales persons and custom courses. Existing shared entries are not overwritten.</div><div class="hint" id="importStatus" role="status"></div></div>
 
     <div class="course-manager">
       <b style="font-size:14px">📚 Add a new course</b>
-      <div class="hint">Add courses here instead of editing the code. New courses are saved in this browser.</div>
+      <div class="hint">Add courses here instead of editing the code. New courses are saved in the shared database and appear for everyone using this URL.</div>
       <label>Course name</label>
       <input id="newCourseName" placeholder="e.g. AI Product Manager">
       <label>Course page slug</label>
@@ -284,7 +285,7 @@
 
     <div class="course-manager">
       <b style="font-size:14px">👥 Manage Sales Persons</b>
-      <div class="hint">Add, change or delete a sales person here and everyone using this link sees it within a few seconds (<b>● LIVE</b>). The same name can be added again with a different region.</div>
+      <div class="hint">Add, change or delete a sales person here and everyone using this link sees it on the next live refresh (<b>● LIVE</b>). The same name can be added again with a different region.</div>
       <div class="row">
         <div><label for="newSalesName">Name</label>
           <input id="newSalesName" placeholder="Enter name" onkeydown="if(event.key==='Enter'){event.preventDefault();addSalesperson();}"></div>
@@ -634,59 +635,57 @@ function initCourseCombo(){
 
 /* ---------- custom courses ---------- */
 const STORAGE_KEY = 'simpliaxis_custom_courses_v1';
-let CUSTOM_COURSES = loadCustomCourses();
+let CUSTOM_COURSES = Object.create(null);
 let COURSES = {...DEFAULT_COURSES, ...CUSTOM_COURSES};
 const cSel=document.getElementById('course');
 function loadCustomCourses(){
-  try { const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'); return v && typeof v==='object' ? v : {}; }
+  try { const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'); return v && typeof v==='object' && !Array.isArray(v) ? v : {}; }
   catch(_){ return {}; }
 }
-function saveCustomCourses(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(CUSTOM_COURSES)); }
 function populateCourses(selected){
   COURSES = {...DEFAULT_COURSES, ...CUSTOM_COURSES};
   cSel.innerHTML='';
   Object.keys(COURSES).sort((a,b)=>a.localeCompare(b)).forEach(k=>{
     const o=document.createElement('option'); o.value=k; o.textContent=k; cSel.appendChild(o);
   });
-  cSel.value = selected && COURSES[selected] ? selected : (COURSES.ITIL5 ? 'ITIL5' : Object.keys(COURSES)[0]);
+  cSel.value = selected && Object.hasOwn(COURSES,selected) ? selected : 'ITIL5';
   syncCourseInput();
   renderCourseDropdown('');
   refresh();
 }
-function addCourse(){
+function selectSharedCourse(name){
+  populateCourses(name);
+  cSel.dispatchEvent(new Event('change',{bubbles:true}));
+}
+async function addCourse(){
   const name=document.getElementById('newCourseName').value.trim();
   const slug=document.getElementById('newCourseSlug').value.trim().replace(/^\/+|\/+$/g,'');
   const param=document.getElementById('newCourseParam').value.trim();
   const status=document.getElementById('courseManagerStatus');
-  if(!name || !slug || !param){ status.textContent='Please fill in the course name, page slug, and tracking parameter.'; return; }
-  if(!/^[a-z0-9-]+$/.test(slug)){ status.textContent='Slug must contain only lowercase letters, numbers, and hyphens.'; return; }
-  if(!/^[a-zA-Z0-9_-]+$/.test(param)){ status.textContent='Tracking parameter may contain letters, numbers, hyphens, and underscores only.'; return; }
-  if(COURSES[name] && !CUSTOM_COURSES[name]){ status.textContent='That course name already exists in the built-in list.'; return; }
-  CUSTOM_COURSES[name]=[slug,param];
-  try { saveCustomCourses(); } catch(_){ status.textContent='Could not save in this browser. Check browser storage settings.'; return; }
-  populateCourses(name);
-  document.getElementById('newCourseName').value='';
-  document.getElementById('newCourseSlug').value='';
-  document.getElementById('newCourseParam').value='';
-  status.textContent='Course added and saved in this browser. The live schedule link now uses your slug and tracking parameter.';
-  generate();
+  if(!name || !slug || !param){ status.textContent='Please fill in all three fields.'; return; }
+  if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !/^[a-zA-Z0-9_-]+$/.test(param)){ status.textContent='Check the course slug and tracking parameter.'; return; }
+  try {
+    await sharedWrite('/api/custom-courses','POST',{name,slug,param});
+    selectSharedCourse(name);
+    ['newCourseName','newCourseSlug','newCourseParam'].forEach(id=>document.getElementById(id).value='');
+    status.textContent='Course saved online. Available to everyone using this URL.';
+  } catch(e){ status.textContent=e.message; }
 }
-function removeCustomCourse(){
-  const name=cSel.value;
-  const status=document.getElementById('courseManagerStatus');
-  if(!Object.prototype.hasOwnProperty.call(CUSTOM_COURSES,name)){ status.textContent='Select a custom course first. Built-in courses cannot be removed here.'; return; }
-  delete CUSTOM_COURSES[name];
-  try { saveCustomCourses(); } catch(_){}
-  populateCourses('ITIL5');
-  status.textContent='Custom course removed from this browser.';
-  generate();
+async function removeCustomCourse(){
+  const name=cSel.value, status=document.getElementById('courseManagerStatus');
+  if(!Object.hasOwn(CUSTOM_COURSES,name)){ status.textContent='Select a custom course first. Built-in courses cannot be removed.'; return; }
+  if(!confirm('Remove "'+name+'" for everyone?')) return;
+  try {
+    await sharedWrite('/api/custom-courses','DELETE',{name});
+    status.textContent='Custom course removed for everyone.';
+  } catch(e){ status.textContent=e.message; }
 }
 
 /* ---------- sales persons (same name allowed in different regions) ---------- */
 const SALES_KEY = 'simpliaxis_salespeople_v1';
 const SALES_REGION_KEY = 'simpliaxis_salesperson_regions_v1';
 const SALES_ENTRIES_KEY = 'simpliaxis_sales_entries_v2';
-const SALES_API = '/api/sales-entries';   // live shared list (see salespeople_api.py)
+const SALES_API = '/api/sales-entries';   // shared Flask/Redis directory
 const REGION_OPTIONS = ['USA','India/APAC','MEA/Europe'];
 const REGION_LABEL = {'USA':'USA','India/APAC':'India/APAC','MEA/Europe':'MEA/Europe'};
 const REGION_SHORT = {'USA':'USA','India/APAC':'India','MEA/Europe':'MEA'};
@@ -711,17 +710,15 @@ function loadSalesRegions(){
 function loadEntries(){
   try {
     const v=JSON.parse(localStorage.getItem(SALES_ENTRIES_KEY)||'null');
-    if(Array.isArray(v)&&v.length){
+    if(Array.isArray(v)){
       const ok=v.filter(e=>e&&typeof e.name==='string'&&e.name.trim()&&REGION_OPTIONS.includes(e.region));
-      if(ok.length) return ok;
+      return ok;
     }
   } catch(_){}
   const regs={...DEFAULT_SALES_REGIONS, ...loadSalesRegions()};
   return loadSales().map(n=>({name:n, region:regs[n]||'India/APAC'}));
 }
-function saveEntries(){ try { localStorage.setItem(SALES_ENTRIES_KEY, JSON.stringify(SALES_ENTRIES)); } catch(_){} }
-
-let SALES_ENTRIES = loadEntries();
+let SALES_ENTRIES = Object.entries(DEFAULT_SALES_REGIONS).map(([name,region])=>({name,region}));
 const sSel = document.getElementById('sales');
 
 function keyOf(e){ return e.name+'|'+e.region; }
@@ -744,48 +741,81 @@ function applySalesRegion(key){
   generate();
 }
 
-/* ---- LIVE shared list ---- */
-let SALES_MUT = 0;
+/* ---- Shared directory: one poll for both lists; no local-only writes ---- */
+let directoryEpoch = 0, pollBusy = false, writeBusy = false;
 function setLiveBadge(on, tip){
-  const el=document.getElementById('salesLiveBadge'); if(!el) return;
-  el.className='live-badge '+(on?'on':'off');
-  el.textContent = on ? '● LIVE' : '○ Offline';
-  el.title = tip || (on ? 'Shared with everyone using this link' : 'Server not reachable - changes stay in this browser only');
+  for(const id of ['salesLiveBadge','courseLiveBadge']){
+    const el=document.getElementById(id);
+    el.className='live-badge '+(on?'on':'off');
+    el.textContent=on?'● LIVE':'○ Offline';
+    el.title=tip || (on?'Shared database connected':'Showing last known data; changes require the server.');
+  }
 }
-function applyServerEntries(list){
-  if(!Array.isArray(list)) return;
-  const clean=list.filter(e=>e&&typeof e.name==='string'&&e.name.trim()&&REGION_OPTIONS.includes(e.region))
-                  .map(e=>({name:e.name,region:e.region}));
-  if(clean.map(keyOf).join('~')===SALES_ENTRIES.map(keyOf).join('~')) return;
-  const prev=sSel.value;
-  SALES_ENTRIES=clean; saveEntries();
-  populateSales(prev);
-  if(prev && sSel.value!==prev) applySalesRegion('');
+function applyDirectory(data){
+  if(!Array.isArray(data.entries) || !data.courses || typeof data.courses!=='object' || Array.isArray(data.courses)) throw new Error('Invalid shared directory response.');
+  const entries=data.entries.filter(e=>e && typeof e.name==='string' && REGION_OPTIONS.includes(e.region));
+  const before=sSel.value;
+  if(JSON.stringify(entries)!==JSON.stringify(SALES_ENTRIES)){
+    SALES_ENTRIES=entries;
+    populateSales(before);
+    if(before!==sSel.value) applySalesRegion(sSel.value);
+  }
+  const custom=Object.assign(Object.create(null),data.courses);
+  if(JSON.stringify(custom)!==JSON.stringify(CUSTOM_COURSES)){
+    const selected=cSel.value, previous=JSON.stringify(COURSES[selected]);
+    CUSTOM_COURSES=custom;
+    const search=document.getElementById('courseSearch');
+    const typing=document.activeElement===search && document.getElementById('courseDropdown').classList.contains('open');
+    const filter=search.value;
+    populateCourses(selected);
+    if(typing){ search.value=filter; renderCourseDropdown(filter); }
+    if(selected!==cSel.value || previous!==JSON.stringify(COURSES[cSel.value])){
+      cSel.dispatchEvent(new Event('change',{bubbles:true}));
+    } else generate();
+  }
+}
+async function directoryRequest(path, method='GET', body){
+  const options={method,cache:'no-store',signal:AbortSignal.timeout(12000),headers:{}};
+  if(method!=='GET'){
+    options.headers['Content-Type']='application/json';
+    options.body=JSON.stringify(body||{});
+  }
+  let response;
+  try { response=await fetch(path,options); }
+  catch(_){ throw new Error('Cannot reach the shared server. No offline change was saved. Refresh to verify before retrying.'); }
+  let data={}; try { data=await response.json(); } catch(_){}
+  if(!response.ok){ const e=new Error(data.error||('Shared server error: HTTP '+response.status)); e.status=response.status; throw e; }
+  return data;
 }
 async function syncSales(){
-  const m=SALES_MUT;
+  if(pollBusy || writeBusy) return;
+  pollBusy=true; const epoch=directoryEpoch;
   try {
-    const r=await fetch(SALES_API,{cache:'no-store'});
-    if(!r.ok){ setLiveBadge(false,'Server answered HTTP '+r.status+' - is salespeople_api.py registered in app.py?'); return false; }
-    const d=await r.json();
-    if(m!==SALES_MUT) return true;
-    setLiveBadge(true);
-    applyServerEntries(d.entries);
-    return true;
-  } catch(_){ setLiveBadge(false); return false; }
+    const data=await directoryRequest('/api/shared-directory');
+    if(epoch!==directoryEpoch || writeBusy) return;
+    applyDirectory(data); setLiveBadge(true);
+  } catch(e){ if(epoch===directoryEpoch && !writeBusy) setLiveBadge(false,e.message); }
+  finally { pollBusy=false; }
 }
-async function salesApi(method, body){
-  SALES_MUT++;
-  const r=await fetch(SALES_API,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  let data={}; try { data=await r.json(); } catch(_){}
-  if(!r.ok){
-    const e=new Error(data.error || ((r.status===404||r.status===405)
-      ? 'live endpoint /api/sales-entries is not deployed on the server yet' : 'server error '+r.status));
-    e.status=r.status; e.userMsg=e.message; throw e;
-  }
-  setLiveBadge(true);
-  applyServerEntries(data.entries);
-  return data;
+async function sharedWrite(path,method,body){
+  if(writeBusy) throw new Error('Another update is in progress. Try again.');
+  writeBusy=true; directoryEpoch++;
+  try {
+    const data=await directoryRequest(path,method,body);
+    applyDirectory(data); setLiveBadge(true); return data;
+  } catch(e){
+    if(!e.status || e.status>=500) setLiveBadge(false,e.message);
+    throw e;
+  } finally { writeBusy=false; syncSales(); }
+}
+function salesApi(method,body){ return sharedWrite(SALES_API,method,body); }
+async function importPreviousData(){
+  const status=document.getElementById('importStatus');
+  const entries=loadEntries();
+  const courses=Object.entries(loadCustomCourses()).filter(([name,v])=>Array.isArray(v)&&v.length>=2).map(([name,v])=>({name,slug:v[0],param:v[1]}));
+  if(!confirm('Merge '+entries.length+' previous sales entries and '+courses.length+' custom courses into the shared database? Previously deleted entries may be restored.')) return;
+  try { await sharedWrite('/api/shared-directory/import','POST',{entries,courses}); status.textContent='Import completed. Existing shared entries were kept.'; }
+  catch(e){ status.textContent=e.message; }
 }
 
 function populateSales(selected){
@@ -835,9 +865,7 @@ function renderSalesList(){
         await salesApi('PATCH',{name:nm0,region:oldRegion,new_region:newRegion});
         status.textContent=nm0+' moved to '+REGION_LABEL[newRegion]+' - updated for everyone.';
       } catch(e){
-        if(e.status===409||e.status===404){ status.textContent=e.userMsg; reg.value=oldRegion; syncSales(); return; }
-        entry.region=newRegion; saveEntries(); setLiveBadge(false);
-        status.textContent='Region changed - NOT shared, this browser only: '+(e.userMsg||'cannot reach server');
+        status.textContent=e.message; reg.value=oldRegion; return;
       }
       populateSales(wasSelected ? nm0+'|'+newRegion : sSel.value);
       if(wasSelected) applySalesRegion(nm0+'|'+newRegion);
@@ -862,47 +890,27 @@ async function addSalesperson(){
     status.textContent=sameName[0].name+' is already added for '+REGION_LABEL[region]+'. Choose a different region to add the same name again.';
     return;
   }
-  let finalName=sameName.length ? sameName[0].name : name, live=true, why='';
   try {
     const d=await salesApi('POST',{name,region});
-    const saved=(d.entries||[]).find(e=>e.name.toLowerCase()===name.toLowerCase()&&e.region===region);
-    if(saved) finalName=saved.name;
-  } catch(e){
-    if(e.status===409){ status.textContent=e.userMsg; syncSales(); return; }
-    live=false; why=e.userMsg||('cannot reach server ('+(e.message||e)+')');
-    SALES_ENTRIES.push({name:finalName,region}); saveEntries(); setLiveBadge(false);
-  }
-  const key=finalName+'|'+region;
-  populateSales(key);
-  applySalesRegion(key);
-  inp.value='';
-  status.textContent=finalName+' ('+REGION_LABEL[region]+') added'
-    +(live?' - everyone using this link will see it within a few seconds.':' - NOT shared, saved only in this browser: '+why);
+    const saved=d.entries.find(e=>e.name.toLowerCase()===name.toLowerCase()&&e.region===region);
+    const finalName=saved ? saved.name : name;
+    const key=finalName+'|'+region;
+    populateSales(key); applySalesRegion(key); inp.value='';
+    status.textContent=finalName+' ('+REGION_LABEL[region]+') added for everyone.';
+  } catch(e){ status.textContent=e.message; }
 }
 
 async function removeSalesperson(entry){
   if(!confirm('Delete "'+entry.name+' ('+REGION_LABEL[entry.region]+')"?')) return;
   const status=document.getElementById('salesManagerStatus');
   const key=keyOf(entry), wasSelected=sSel.value===key;
-  let msg;
   try {
     await salesApi('DELETE',{name:entry.name,region:entry.region});
-    msg=entry.name+' ('+REGION_LABEL[entry.region]+') deleted - removed for everyone.';
-  } catch(e){
-    SALES_ENTRIES=SALES_ENTRIES.filter(x=>x!==entry); saveEntries(); setLiveBadge(false);
-    msg=entry.name+' deleted - NOT shared, this browser only: '+(e.userMsg||'cannot reach server');
-  }
-  populateSales();
-  if(wasSelected) applySalesRegion('');
-  status.textContent=msg;
+    status.textContent=entry.name+' ('+REGION_LABEL[entry.region]+') removed for everyone.';
+  } catch(e){ status.textContent=e.message; }
 }
 
 populateSales();
-syncSales();
-setInterval(syncSales, 3000);
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncSales(); });
-window.addEventListener('focus', syncSales);
-
 populateCourses('ITIL5');
 initCourseCombo();
 
@@ -1277,6 +1285,7 @@ function openAdmin(focusId){
   document.getElementById('adminOverlay').classList.add('open');
   document.body.classList.add('modal-open');
   document.getElementById(typeof focusId==='string'?focusId:'newCourseName').focus();
+  syncSales();
 }
 function closeAdmin(){
   document.getElementById('adminOverlay').classList.remove('open');
@@ -1347,6 +1356,10 @@ setInterval(autoRefreshSchedules, 5 * 60 * 1000);                    // every 5 
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) autoRefreshSchedules(); }); // when the tab is opened again
 window.addEventListener('focus', autoRefreshSchedules);
 fetchLiveSchedules();                                                // first load
+syncSales();
+setInterval(()=>{ if(!document.hidden) syncSales(); },5000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncSales(); });
+window.addEventListener('focus',syncSales);
 </script>
 <script disable-devtool-auto src="https://cdn.jsdelivr.net/npm/disable-devtool"></script>
 </body>
