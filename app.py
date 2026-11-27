@@ -2,6 +2,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from pathlib import Path
 from datetime import date, timedelta
 import re
+import hashlib
 import json
 import os
 import tempfile
@@ -173,14 +174,25 @@ ALLOWED_SLUGS = {
 }
 
 
+# Content fingerprint works on Vercel and local hosting without manual version numbers.
+_PAGE_HTML = (BASE_DIR / "index.html").read_text(encoding="utf-8")
+APP_VERSION = hashlib.sha256(
+    _PAGE_HTML.encode("utf-8") + b"\0" + Path(__file__).read_bytes()
+    + b"\0" + os.environ.get("VERCEL_DEPLOYMENT_ID", "").encode("utf-8")
+).hexdigest()
+
 @app.get("/")
 def home():
-    return send_from_directory(BASE_DIR, "index.html")
+    return app.response_class(_PAGE_HTML.replace("__SIMPLIAXIS_BUILD_VERSION__", APP_VERSION), mimetype="text/html")
+
+@app.get("/api/version")
+def api_version():
+    return jsonify(version=APP_VERSION)
 
 
 @app.after_request
 def _no_cache(resp):
-    if request.path.startswith("/api/"):
+    if request.path == "/" or request.path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-store, max-age=0"
     return resp
 
