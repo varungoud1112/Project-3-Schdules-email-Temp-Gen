@@ -894,10 +894,10 @@ def api_salespeople_delete():
 _SHARED_SALES = 'simpliaxis:directory:v1:sales'
 _SHARED_COURSES = 'simpliaxis:directory:v1:courses'
 _SHARED_INIT = 'simpliaxis:directory:v1:initialized'
-_SHARED_REGIONS = {'USA', 'India/APAC', 'MEA/Europe'}
+_SHARED_REGIONS = {'USA', 'India', 'APAC', 'MEA/Europe'}
 _SHARED_DEFAULT = {
-    'Vidya': 'India/APAC', 'Yash': 'India/APAC', 'Sunil': 'India/APAC',
-    'Abhishek': 'India/APAC', 'Akhilesh': 'MEA/Europe', 'Sampoorna': 'USA',
+    'Vidya': 'India', 'Yash': 'India', 'Sunil': 'India',
+    'Abhishek': 'India', 'Akhilesh': 'MEA/Europe', 'Sampoorna': 'USA',
     'Ahamed': 'USA', 'Vaibhav': 'USA', 'Debendra': 'USA',
 }
 # Same names as DEFAULT_COURSES in index.html; never shadow a built-in.
@@ -925,6 +925,18 @@ if redis.call('EXISTS', KEYS[3]) == 0 then
     local seeds = cjson.decode(ARGV[1])
     for k,v in pairs(seeds) do redis.call('HSETNX', KEYS[1], k, v) end
     redis.call('SET', KEYS[3], '1')
+end
+-- Migrate the old combined region without resetting the shared directory.
+local oldrows = redis.call('HGETALL', KEYS[1])
+for i=1,#oldrows,2 do
+    local oldkey = oldrows[i]
+    if string.sub(oldkey, -11) == '|India/APAC' then
+        local entry = cjson.decode(oldrows[i+1])
+        entry.region = 'India'
+        local newkey = string.sub(oldkey, 1, #oldkey-11) .. '|India'
+        redis.call('HSETNX', KEYS[1], newkey, cjson.encode(entry))
+        redis.call('HDEL', KEYS[1], oldkey)
+    end
 end
 local op, kind, key, val, nextkey = ARGV[2], ARGV[3], ARGV[4], ARGV[5], ARGV[6]
 local hash = KEYS[1]
@@ -976,6 +988,8 @@ def _shared_sales_data(data):
     raw = data.get('name')
     name = re.sub(r'\s+', ' ', raw).strip().lstrip('@').strip() if isinstance(raw, str) else ''
     region = data.get('region')
+    if region == 'India/APAC':
+        region = 'India'
     if not name or len(name) > 60 or '|' in name or any(ord(c) < 32 for c in name) or not isinstance(region, str) or region not in _SHARED_REGIONS:
         raise ValueError('Enter a valid name (1–60 characters) and region.')
     return {'name': name, 'region': region}
