@@ -269,7 +269,6 @@
     <button type="button" class="admin-close" aria-label="Close management dialog" onclick="closeAdmin()">×</button>
     <h2 id="adminTitle">📚 Add a new course</h2>
     <div class="hint" id="managerHint">Manage shared custom courses.</div>
-    <div class="course-manager"><button type="button" onclick="importPreviousData()">Import previous browser data</button><div class="hint">Optional one-time merge of old offline sales persons and custom courses. Existing shared entries are not overwritten.</div><div class="hint" id="importStatus" role="status"></div></div>
 
     <div class="course-manager" id="courseManagerPanel">
       <b style="font-size:14px">📚 Add a new course</b>
@@ -816,15 +815,6 @@ async function sharedWrite(path,method,body){
   } finally { writeBusy=false; syncSales(); }
 }
 function salesApi(method,body){ return sharedWrite(SALES_API,method,body); }
-async function importPreviousData(){
-  const status=document.getElementById('importStatus');
-  const entries=loadEntries();
-  const courses=Object.entries(loadCustomCourses()).filter(([name,v])=>Array.isArray(v)&&v.length>=2).map(([name,v])=>({name,slug:v[0],param:v[1]}));
-  if(!confirm('Merge '+entries.length+' previous sales entries and '+courses.length+' custom courses into the shared database? Previously deleted entries may be restored.')) return;
-  try { await sharedWrite('/api/shared-directory/import','POST',{entries,courses}); status.textContent='Import completed. Existing shared entries were kept.'; }
-  catch(e){ status.textContent=e.message; }
-}
-
 function populateSales(selected){
   const keep = selected || sSel.value;
   sSel.innerHTML='';
