@@ -1368,8 +1368,69 @@ function autoRefreshSchedules(){
 setInterval(autoRefreshSchedules, 5 * 60 * 1000);                    // every 5 minutes
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) autoRefreshSchedules(); }); // when the tab is opened again
 window.addEventListener('focus', autoRefreshSchedules);
-fetchLiveSchedules();                                                // first load
-syncSales();
+/* ---------- deployment version detection ---------- */
+const APP_BUILD = '__SIMPLIAXIS_BUILD_VERSION__';
+const VERSION_DRAFT_KEY = 'simpliaxis_version_reload_draft_v1';
+const DRAFT_IDS = ['name','country','sched','base','comboManual','numbered','thufri','usebase'];
+let versionBusy=false, pendingVersion='', versionReloading=false;
+function saveVersionDraft(){
+  const fields={};
+  for(const id of DRAFT_IDS){ const el=document.getElementById(id); fields[id]=el.type==='checkbox'?el.checked:el.value; }
+  sessionStorage.setItem(VERSION_DRAFT_KEY,JSON.stringify({fields,course:cSel.value,sales:sSel.value,combo:document.getElementById('comboToggle').getAttribute('aria-expanded')==='true',time:Date.now()}));
+}
+async function initializeVersionDraft(){
+  let draft=null;
+  try{ draft=JSON.parse(sessionStorage.getItem(VERSION_DRAFT_KEY)||'null'); }catch(_){}
+  if(!draft || !draft.fields || Date.now()-draft.time>3600000){ fetchLiveSchedules(); syncSales(); return; }
+  // Shared custom courses and sales entries must load before restoring their selections.
+  await syncSales();
+  if(Object.hasOwn(COURSES,draft.course)) { cSel.value=draft.course; syncCourseInput(); }
+  if([...sSel.options].some(o=>o.value===draft.sales)){ sSel.value=draft.sales; applySalesRegion(sSel.value); }
+  for(const id of DRAFT_IDS){ const el=document.getElementById(id); if(Object.hasOwn(draft.fields,id)){ if(el.type==='checkbox') el.checked=!!draft.fields[id]; else el.value=draft.fields[id]; } }
+  if(draft.combo) document.getElementById('comboToggle').click();
+  refresh(); generate();
+  try{ sessionStorage.removeItem(VERSION_DRAFT_KEY); }catch(_){}
+  fetchLiveSchedules();
+}
+function versionNotice(message){
+  let el=document.getElementById('versionNotice');
+  if(!el){ el=document.createElement('div'); el.id='versionNotice'; el.setAttribute('role','status'); el.style.cssText='position:fixed;bottom:16px;right:16px;z-index:40001;background:#fff;color:#172536;border:1px solid #0078d4;border-radius:10px;padding:14px;max-width:340px;box-shadow:0 4px 18px #0002;font-size:14px'; document.body.appendChild(el); }
+  el.textContent=message;
+}
+function maybeReloadVersion(){
+  if(!pendingVersion || versionReloading || document.hidden) return;
+  if(writeBusy || document.querySelector('.admin-overlay.open') || ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){
+    versionNotice('New version available. Automatic refresh will run after you leave the input or close the management panel.'); return;
+  }
+  try{ saveVersionDraft(); }catch(_){ versionNotice('New version available. Browser storage is unavailable; copy your email before refreshing manually.'); return; }
+  versionReloading=true;
+  versionNotice('New version available. Refreshing automatically…');
+  setTimeout(()=>{
+    // Recheck in case the user resumed editing during the notification.
+    if(document.hidden || writeBusy || document.querySelector('.admin-overlay.open') || ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){ versionReloading=false; return; }
+    try{ saveVersionDraft(); }catch(_){ versionReloading=false; return; }
+    window.location.reload();
+  },1500);
+}
+async function checkAppVersion(){
+  if(document.hidden || versionBusy || versionReloading || !/^[a-f0-9]{64}$/.test(APP_BUILD)) return;
+  versionBusy=true;
+  try{
+    const r=await fetch('/api/version',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(!r.ok) return;
+    const d=await r.json();
+    if(typeof d.version!=='string' || !/^[a-f0-9]{64}$/.test(d.version)) return;
+    pendingVersion=d.version!==APP_BUILD?d.version:'';
+    if(!pendingVersion) document.getElementById('versionNotice')?.remove();
+    maybeReloadVersion();
+  }catch(_){}finally{versionBusy=false;}
+}
+setInterval(checkAppVersion,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkAppVersion();});
+window.addEventListener('focus',checkAppVersion);
+setInterval(maybeReloadVersion,2000);
+initializeVersionDraft();
+checkAppVersion();
 setInterval(()=>{ if(!document.hidden) syncSales(); },5000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncSales(); });
 window.addEventListener('focus',syncSales);
