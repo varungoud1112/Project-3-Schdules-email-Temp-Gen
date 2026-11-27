@@ -886,6 +886,176 @@ def api_salespeople_delete():
     return jsonify(names=names)
 
 
+# ---------------------------------------------------------------------------
+# Shared regional sales and custom courses. Redis is authoritative on Vercel.
+# Legacy /api/salespeople remains separate for compatibility.
+# ---------------------------------------------------------------------------
+
+_SHARED_SALES = 'simpliaxis:directory:v1:sales'
+_SHARED_COURSES = 'simpliaxis:directory:v1:courses'
+_SHARED_INIT = 'simpliaxis:directory:v1:initialized'
+_SHARED_REGIONS = {'USA', 'India/APAC', 'MEA/Europe'}
+_SHARED_DEFAULT = {
+    'Vidya': 'India/APAC', 'Yash': 'India/APAC', 'Sunil': 'India/APAC',
+    'Abhishek': 'India/APAC', 'Akhilesh': 'MEA/Europe', 'Sampoorna': 'USA',
+    'Ahamed': 'USA', 'Vaibhav': 'USA', 'Debendra': 'USA',
+}
+# Same names as DEFAULT_COURSES in index.html; never shadow a built-in.
+_SHARED_BUILTINS = {name.casefold() for name in [
+    'PMP','CSM','CSPO','AI-PO','A-CSPO','A-CSM','SSM','Leading SAFe','SAFe POPM',
+    'SAFe RTE','SAFe DevOps','SAFe SPC','AI for Scrum Master','ITIL5','PSM-1',
+    'PSM-AI','PSPO-1','PSPO-AI','PgMP','CCBA','CBAP','ECBA','ASPC','SAFe APM',
+    'CAPM','PMI-ACP','CPMAI','Prince2 F+P','Prince2 F','Prince2 P','SAFe LPM',
+    'SASM','CAL1','CAL2','PfMP','PSPO Advance',
+    # Protect special lookup / prototype names used by the frontend.
+    'constructor','prototype','__proto__','toString','valueOf','hasOwnProperty',
+    'isPrototypeOf','propertyIsEnumerable','toLocaleString','__defineGetter__',
+    '__defineSetter__','__lookupGetter__','__lookupSetter__',
+]}
+
+
+def _shared_key(name, region):
+    return name.casefold() + '|' + region
+
+
+# One atomic Redis operation per request, including initialization, writes and
+# reading the resulting snapshot. Deleting the final row does not reseed defaults.
+_SHARED_LUA = r'''
+if redis.call('EXISTS', KEYS[3]) == 0 then
+    local seeds = cjson.decode(ARGV[1])
+    for k,v in pairs(seeds) do redis.call('HSETNX', KEYS[1], k, v) end
+    redis.call('SET', KEYS[3], '1')
+end
+local op, kind, key, val, nextkey = ARGV[2], ARGV[3], ARGV[4], ARGV[5], ARGV[6]
+local hash = KEYS[1]
+if kind == 'courses' then hash = KEYS[2] end
+local code = 200
+if op == 'POST' then
+    if redis.call('HSETNX', hash, key, val) == 0 then code = 409 end
+elseif op == 'DELETE' then
+    if redis.call('HDEL', hash, key) == 0 then code = 404 end
+elseif op == 'PATCH' then
+    if redis.call('HEXISTS', hash, key) == 0 then code = 404
+    elseif key ~= nextkey and redis.call('HEXISTS', hash, nextkey) == 1 then code = 409
+    else redis.call('HDEL', hash, key); redis.call('HSET', hash, nextkey, val) end
+elseif op == 'IMPORT' then
+    local data = cjson.decode(val)
+    for k,v in pairs(data.sales) do redis.call('HSETNX', KEYS[1], k, v) end
+    for k,v in pairs(data.courses) do redis.call('HSETNX', KEYS[2], k, v) end
+end
+return {code, redis.call('HVALS', KEYS[1]), redis.call('HVALS', KEYS[2])}
+'''
+
+
+def _directory(op='GET', kind='', key='', value='', nextkey=''):
+    if not (_REDIS_URL and _REDIS_TOKEN):
+        raise SalesStoreError('Shared storage is not configured. Connect Upstash Redis in Vercel and redeploy.')
+    seeds = {_shared_key(n, r): json.dumps({'name': n, 'region': r}) for n, r in _SHARED_DEFAULT.items()}
+    result = _redis('EVAL', _SHARED_LUA, 3, _SHARED_SALES, _SHARED_COURSES, _SHARED_INIT,
+                    json.dumps(seeds), op, kind, key, value, nextkey)
+    code, sales, courses = result
+    entries = sorted((json.loads(x) for x in sales), key=lambda x: (x['name'].casefold(), x['region']))
+    custom = sorted((json.loads(x) for x in courses), key=lambda x: x['name'].casefold())
+    return int(code), {'entries': entries, 'courses': {x['name']: [x['slug'], x['param']] for x in custom}}
+
+
+def _directory_response(*args):
+    try:
+        code, data = _directory(*args)
+    except (SalesStoreError, ValueError, TypeError, KeyError) as exc:
+        app.logger.warning('Shared directory unavailable: %s', type(exc).__name__)
+        return jsonify(error='Shared storage unavailable. Check the Upstash Redis connection in Vercel.'), 503
+    if code == 409:
+        data['error'] = 'This name already exists for the selected region or course. No duplicate was added.'
+    elif code == 404:
+        data['error'] = 'This entry no longer exists. Refresh the shared list and try again.'
+    return jsonify(data), code
+
+
+def _shared_sales_data(data):
+    raw = data.get('name')
+    name = re.sub(r'\s+', ' ', raw).strip().lstrip('@').strip() if isinstance(raw, str) else ''
+    region = data.get('region')
+    if not name or len(name) > 60 or '|' in name or any(ord(c) < 32 for c in name) or not isinstance(region, str) or region not in _SHARED_REGIONS:
+        raise ValueError('Enter a valid name (1–60 characters) and region.')
+    return {'name': name, 'region': region}
+
+
+def _shared_course_data(data, deleting=False):
+    raw = data.get('name')
+    name = raw.strip() if isinstance(raw, str) else ''
+    if not name or len(name) > 120 or any(ord(c) < 32 for c in name) or name.casefold() in _SHARED_BUILTINS:
+        raise ValueError('Enter a valid custom course name. Built-in course names cannot be changed.')
+    if deleting:
+        return {'name': name}
+    slug, param = data.get('slug'), data.get('param')
+    if not isinstance(slug, str) or len(slug) > 200 or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', slug):
+        raise ValueError('Enter a valid course slug (lowercase letters, numbers and hyphens).')
+    if not isinstance(param, str) or len(param) > 100 or not re.fullmatch(r'[a-zA-Z0-9_-]+', param):
+        raise ValueError('Enter a valid tracking parameter.')
+    return {'name': name, 'slug': slug, 'param': param}
+
+
+@app.get('/api/shared-directory')
+def api_shared_directory():
+    return _directory_response()
+
+
+@app.route('/api/sales-entries', methods=['GET', 'POST', 'PATCH', 'DELETE'])
+def api_shared_sales_entries():
+    if request.method == 'GET':
+        return _directory_response()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error='Invalid request.'), 400
+    try:
+        entry = _shared_sales_data(data)
+        key = _shared_key(entry['name'], entry['region'])
+        nextkey = ''
+        if request.method == 'PATCH':
+            entry = _shared_sales_data({'name': entry['name'], 'region': data.get('new_region')})
+            nextkey = _shared_key(entry['name'], entry['region'])
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return _directory_response(request.method, 'sales', key, json.dumps(entry), nextkey)
+
+
+@app.route('/api/custom-courses', methods=['GET', 'POST', 'DELETE'])
+def api_shared_courses():
+    if request.method == 'GET':
+        return _directory_response()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error='Invalid request.'), 400
+    try:
+        course = _shared_course_data(data, request.method == 'DELETE')
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return _directory_response(request.method, 'courses', course['name'].casefold(), json.dumps(course))
+
+
+@app.post('/api/shared-directory/import')
+def api_shared_import():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('entries'), list) or not isinstance(data.get('courses'), list):
+        return jsonify(error='Invalid import data.'), 400
+    if len(data['entries']) + len(data['courses']) > 500:
+        return jsonify(error='Import at most 500 entries at once.'), 400
+    sales, courses = {}, {}
+    try:
+        for raw in data['entries']:
+            if not isinstance(raw, dict): raise ValueError('Invalid sales entry.')
+            entry = _shared_sales_data(raw)
+            sales[_shared_key(entry['name'], entry['region'])] = json.dumps(entry)
+        for raw in data['courses']:
+            if not isinstance(raw, dict): raise ValueError('Invalid course entry.')
+            course = _shared_course_data(raw)
+            courses[course['name'].casefold()] = json.dumps(course)
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return _directory_response('IMPORT', '', '', json.dumps({'sales': sales, 'courses': courses}))
+
+
 if __name__ == "__main__":
     # Local testing only. On PythonAnywhere / Vercel the platform imports `app`.
     app.run(host="127.0.0.1", port=5000, debug=True)
