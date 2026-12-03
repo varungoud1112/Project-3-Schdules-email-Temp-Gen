@@ -381,45 +381,66 @@ function comboLabel(k){ return COMBO_LABEL[k] || scheduleCourseLabel(k) || k; }
 
 
 const FULLNAME = {
-  "PMP": "Project Management Professional (PMP) Certification Training",
-  "CSM": "Certified ScrumMaster (CSM) Certification Training",
-  "CSPO": "Certified Scrum Product Owner (CSPO) Certification Training",
-  "A-CSM": "Advanced Certified ScrumMaster (A-CSM) Certification Training",
-  "A-CSPO": "Advanced Certified Scrum Product Owner (A-CSPO) Certification Training",
+  "PMP": "Project Management Professional (PMP®) Certification Training",
+  "CSM": "Certified Scrum Master® (CSM®) Certification Training",
+  "CSPO": "Certified Scrum Product Owner (CSPO®) Certification Training",
+  "A-CSM": "Advanced Certified Scrum Master (A-CSM®) Certification Training",
+  "A-CSPO": "Advanced Certified Scrum Product Owner (A-CSPO®) Certification Training",
   "ITIL5": "ITIL 5 Foundation Certification Training",
+
   "SAFe SPC": "AI-Empowered SAFe® 6.0 Practice Consultant (SPC) Certification Training",
-  "SSM": "AI-Empowered SAFe Scrum Master (SSM) Certification Training",
+  "SSM": "AI-Empowered SAFe® Scrum Master Certification Training",
   "Leading SAFe": "AI-Empowered Leading SAFe (6.0) Training with SAFe Agilist Certification",
   "SAFe POPM": "AI-Empowered SAFe® Product Owner/Product Manager (POPM) Certification Training",
-  "SAFe RTE": "AI-Empowered SAFe 6.0 Release Train Engineer (RTE) Certification Training",
+  "SAFe RTE": "AI-Empowered SAFe® 6.0 Release Train Engineer (RTE) Certification Training",
   "SAFe DevOps": "SAFe® 6.0 DevOps Certification Training",
-  "CAL1": "Certified Agile Leadership I (CAL 1) Certification Training",
-  "CAL2": "Certified Agile Leadership II (CAL 2) Certification Training",
-  "Prince2 F": "PRINCE2 Foundation Certification Training",
-  "Prince2 P": "PRINCE2 Practitioner Certification Training",
-  "Prince2 F+P": "PRINCE2 Foundation & Practitioner Certification Training",
+
+  "CAL1": "Certified Agile Leader® 1 (CAL 1™) Certification Training",
+  "CAL2": "Certified Agile Leader® 2 (CAL 2™) Certification Training",
+
+  "Prince2 F": "PRINCE2® Foundation Certification Training",
+  "Prince2 P": "PRINCE2® Practitioner Certification Training",
+  "Prince2 F+P": "PRINCE2 Foundation and Practitioner Certification Training",
+
+  "Prince 2 Agile Foundation": "PRINCE2 Agile® Foundation Certification Training",
+  "PRINCE2 Agile Practitioner": "PRINCE2 Agile® Practitioner Certification Training",
+  "PRINCE2 Agile F+P": "PRINCE2 Agile® Foundation and Practitioner Certification Training",
+
   "AI for Scrum Master": "AI for Scrum Masters Micro-credential Course",
   "AI-PO": "AI for Product Owners Micro-credential Training",
-  "CCBA": "Certification of Capability in Business Analysis (CCBA) Certification Training",
-  "CBAP": "Certified Business Analysis Professional (CBAP) Certification Training",
-  "ECBA": "Entry Certificate in Business Analysis (ECBA) Certification Training",
-  "ASPC": "AI-Empowered Advanced SAFe Practice Consultant (ASPC) Certification Path",
-  "CAPM": "Certified Associate in Project Management (CAPM) Certification Training",
-  "SASM": "AI-Empowered SAFe 6.0 Advanced Scrum Master (SASM) Certification Training",
-  "PSM-1": "Professional Scrum Master I (PSM I) Certification Training",
-  "PSM-AI": "Professional Scrum Master - AI Essentials (PSM-AI) Certification Training",
-  "PSPO-1": "Professional Scrum Product Owner I (PSPO I) Certification Training",
-  "PSPO-AI": "Professional Scrum Product Owner - AI Essentials (PSPO-AI) Certification Training",
-  "PgMP": "Program Management Professional (PgMP) Certification Training",
-  "SAFe APM": "SAFe® 6.0 Agile Product Management (APM) Certification Training",
-  "PMI-ACP": "PMI Agile Certified Practitioner (PMI-ACP) Certification Training",
-  "CPMAI": "Certified Professional in Managing AI (CPMAI) Certification Training",
-  "SAFe LPM": "SAFe 6.0 Lean Portfolio Management (LPM) Certification Training",
-  "PfMP": "Portfolio Management Professional (PfMP) Certification Training",
-  "PSPO Advance": "Professional Scrum Product Owner - Advanced (PSPO-A) Certification Training",
-  "SAFe for Teams": "AI-Empowered SAFe 6.0 for Teams Certification Training"
-};
 
+  "CCBA": "Certification of Capability in Business Analysis™ (CCBA®) Training",
+  "CBAP": "Certified Business Analysis Professional (CBAP®) Certification Training",
+  "ECBA": "Entry Certificate in Business Analysis™ (ECBA™) Certification Training",
+
+  "ASPC": "AI-Empowered Advanced SAFe Practice Consultant (ASPC) Certification Path",
+
+  "CAPM": "Certified Associate in Project Management (CAPM®) Certification Training",
+
+  "SASM": "AI-Empowered SAFe® 6.0 Advanced Scrum Master (SASM) Certification Training",
+
+  "PSM-1": "Professional Scrum Master™ (PSM I) Certification Training",
+  "PSM-AI": "Professional Scrum Master AI Essentials Certification Training",
+
+  "PSPO-1": "Professional Scrum Product Owner™ I (PSPO) Certification Training",
+  "PSPO-AI": "Professional Scrum Product Owner–AI Essentials (PSPO-AI Essentials) Certification Training",
+
+  "PgMP": "Program Management Professional (PgMP®) Certification Training",
+
+  "SAFe APM": "SAFe® 6.0 Agile Product Management (APM) Certification Training",
+
+  "PMI-ACP": "PMI Agile Certified Practitioner (PMI-ACP)® Certification Training",
+
+  "CPMAI": "PMI-CPMAI Certification Training",
+
+  "SAFe LPM": "SAFe® 6.0 Lean Portfolio Management (LPM) Certification Training",
+
+  "PfMP": "Portfolio Management Professional (PfMP®) Certification Training",
+
+  "PSPO Advance": "Professional Scrum Product Owner (PSPO) - Advanced Course",
+
+  "SAFe for Teams": "AI-Empowered SAFe® 6.0 for Teams Certification Training"
+};
 
 const SHORT = {
   "ITIL5":"ITIL 5","SAFe SPC":"SAFe SPC","AI-PO":"AI-PO",
